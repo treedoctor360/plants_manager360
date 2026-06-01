@@ -3,413 +3,231 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>植物戸籍・住民票管理システム（デモ版 v0.1）</title>
+<title>植物管理システム plant manager（デモ版 v0.2 個体/数量両対応）</title>
 
-<!-- Leaflet（地図ライブラリ）のCSS -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
 <style>
 /* ============================================================
-   植物戸籍・住民票管理システム デモ版 v0.1
+   植物管理システム plant manager デモ版 v0.2
+   - 個体管理 / 数量管理 の両対応
    - データはブラウザ内（localStorage）に保存
-   - サンプルデータ入り
    - 1ファイル完結（GitHub Pages公開用）
    ============================================================ */
 
 :root {
-  --green-dark:  #1b4332;
-  --green-mid:   #2d6a4f;
-  --green-light: #40916c;
-  --green-pale:  #d8f3dc;
-  --green-bg:    #f4f8f4;
-  --amber:       #e9a719;
-  --blue:        #1565c0;
-  --red:         #c62828;
-  --gray:        #6b7280;
-  --text:        #1a1a1a;
-  --border:      #d4e3d6;
-  --white:       #ffffff;
-  --shadow:      0 2px 8px rgba(0,0,0,0.08);
+  --green-dark:#1b4332; --green-mid:#2d6a4f; --green-light:#40916c;
+  --green-pale:#d8f3dc; --green-bg:#f4f8f4;
+  --amber:#e9a719; --blue:#1565c0; --red:#c62828; --gray:#6b7280;
+  --purple:#6a1b9a;
+  --text:#1a1a1a; --border:#d4e3d6; --white:#fff;
+  --shadow:0 2px 8px rgba(0,0,0,0.08);
 }
-
-* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-
+* { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
-  background: var(--green-bg);
-  color: var(--text);
-  font-size: 15px;
-  line-height: 1.6;
-  padding-bottom: 70px; /* 下部ナビ分の余白 */
+  font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans','Noto Sans JP',sans-serif;
+  background:var(--green-bg); color:var(--text); font-size:15px; line-height:1.6; padding-bottom:70px;
 }
-
-/* ===== ヘッダー ===== */
 .app-header {
-  background: linear-gradient(135deg, var(--green-dark), var(--green-mid));
-  color: white;
-  padding: 14px 16px;
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+  background:linear-gradient(135deg,var(--green-dark),var(--green-mid)); color:#fff;
+  padding:14px 16px; position:sticky; top:0; z-index:100; box-shadow:0 2px 6px rgba(0,0,0,0.15);
 }
-.app-header h1 { font-size: 1.05rem; font-weight: 700; }
+.app-header h1 { font-size:1.05rem; font-weight:700; }
 .app-header .demo-tag {
-  font-size: 0.68rem;
-  background: rgba(255,255,255,0.2);
-  padding: 2px 8px;
-  border-radius: 10px;
-  margin-left: 6px;
-  vertical-align: middle;
+  font-size:0.66rem; background:rgba(255,255,255,0.2); padding:2px 8px; border-radius:10px;
+  margin-left:6px; vertical-align:middle;
 }
+.screen { display:none; padding:16px; }
+.screen.active { display:block; }
+.screen-title { font-size:1.1rem; font-weight:700; color:var(--green-dark); margin-bottom:12px; }
 
-/* ===== 画面共通 ===== */
-.screen { display: none; padding: 16px; }
-.screen.active { display: block; }
-.screen-title {
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: var(--green-dark);
-  margin-bottom: 12px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
+.card { background:#fff; border-radius:12px; padding:14px; margin-bottom:10px; box-shadow:var(--shadow); }
+.card-tappable { cursor:pointer; transition:transform 0.1s; }
+.card-tappable:active { transform:scale(0.98); }
 
-/* ===== カード ===== */
-.card {
-  background: var(--white);
-  border-radius: 12px;
-  padding: 14px;
-  margin-bottom: 10px;
-  box-shadow: var(--shadow);
-}
-.card-tappable { cursor: pointer; transition: transform 0.1s; }
-.card-tappable:active { transform: scale(0.98); }
+.dash-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px; }
+.dash-item { background:#fff; border-radius:12px; padding:14px; text-align:center; box-shadow:var(--shadow); }
+.dash-num { font-size:1.6rem; font-weight:700; color:var(--green-dark); }
+.dash-label { font-size:0.76rem; color:var(--gray); margin-top:2px; }
 
-/* ===== ダッシュボード ===== */
-.dash-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-.dash-item {
-  background: var(--white);
-  border-radius: 12px;
-  padding: 14px;
-  text-align: center;
-  box-shadow: var(--shadow);
-}
-.dash-num { font-size: 1.7rem; font-weight: 700; color: var(--green-dark); }
-.dash-label { font-size: 0.78rem; color: var(--gray); margin-top: 2px; }
-
-/* ===== 大きなボタン（片手操作用） ===== */
 .btn {
-  display: block;
-  width: 100%;
-  padding: 14px;
-  border: none;
-  border-radius: 12px;
-  font-size: 1rem;
-  font-weight: 700;
-  cursor: pointer;
-  margin-bottom: 8px;
-  transition: opacity 0.15s;
+  display:block; width:100%; padding:14px; border:none; border-radius:12px;
+  font-size:1rem; font-weight:700; cursor:pointer; margin-bottom:8px; transition:opacity 0.15s;
 }
-.btn:active { opacity: 0.7; }
-.btn-primary { background: var(--green-mid); color: white; }
-.btn-amber   { background: var(--amber); color: white; }
-.btn-blue    { background: var(--blue); color: white; }
-.btn-red     { background: var(--red); color: white; }
-.btn-gray    { background: #e5e7eb; color: #374151; }
-.btn-sm { padding: 8px 12px; font-size: 0.85rem; width: auto; display: inline-block; margin-right: 6px; }
+.btn:active { opacity:0.7; }
+.btn-primary { background:var(--green-mid); color:#fff; }
+.btn-amber { background:var(--amber); color:#fff; }
+.btn-blue { background:var(--blue); color:#fff; }
+.btn-purple { background:var(--purple); color:#fff; }
+.btn-red { background:var(--red); color:#fff; }
+.btn-gray { background:#e5e7eb; color:#374151; }
+.btn-sm { padding:8px 12px; font-size:0.85rem; width:auto; display:inline-block; margin-right:6px; }
 
-/* ===== QRスキャンボタン（トップの目立つ位置） ===== */
 .qr-big-btn {
-  background: linear-gradient(135deg, var(--green-mid), var(--green-light));
-  color: white;
-  border: none;
-  border-radius: 16px;
-  padding: 22px;
-  width: 100%;
-  font-size: 1.15rem;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 4px 14px rgba(45,106,79,0.3);
-  margin-bottom: 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
+  background:linear-gradient(135deg,var(--green-mid),var(--green-light)); color:#fff; border:none;
+  border-radius:16px; padding:22px; width:100%; font-size:1.15rem; font-weight:700; cursor:pointer;
+  box-shadow:0 4px 14px rgba(45,106,79,0.3); margin-bottom:16px;
+  display:flex; align-items:center; justify-content:center; gap:10px;
 }
-.qr-big-btn:active { transform: scale(0.98); }
-.qr-icon { font-size: 1.5rem; }
+.qr-big-btn:active { transform:scale(0.98); }
+.qr-icon { font-size:1.5rem; }
 
-/* ===== 個体リスト ===== */
-.individual-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  border-bottom: 1px solid #f0f0f0;
+.row {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:10px 12px; border-bottom:1px solid #f0f0f0;
 }
-.individual-row:last-child { border-bottom: none; }
-.ind-code { font-weight: 700; color: var(--green-dark); font-size: 0.9rem; }
-.ind-detail { font-size: 0.78rem; color: var(--gray); }
+.row:last-child { border-bottom:none; }
+.code { font-weight:700; color:var(--green-dark); font-size:0.9rem; }
+.detail { font-size:0.78rem; color:var(--gray); }
 
-/* ===== 戸籍グループ見出し ===== */
-.family-group-head {
-  background: var(--green-pale);
-  padding: 8px 12px;
-  border-radius: 8px;
-  font-weight: 700;
-  font-size: 0.88rem;
-  color: var(--green-dark);
-  margin: 10px 0 6px;
+.group-head {
+  background:var(--green-pale); padding:8px 12px; border-radius:8px; font-weight:700;
+  font-size:0.86rem; color:var(--green-dark); margin:10px 0 6px;
+  display:flex; justify-content:space-between; align-items:center;
 }
 
-/* ===== 状態バッジ ===== */
-.status-badge {
-  display: inline-block;
-  font-size: 0.72rem;
-  padding: 2px 8px;
-  border-radius: 10px;
-  font-weight: 700;
-}
-.status-生存 { background: #d1fae5; color: #065f46; }
-.status-枯死 { background: #fee2e2; color: #991b1b; }
-.status-譲渡 { background: #dbeafe; color: #1e40af; }
-.status-廃棄 { background: #f3f4f6; color: #374151; }
-.status-行方不明 { background: #fef3c7; color: #92400e; }
-.status-隔離中 { background: #fce7f3; color: #9d174d; }
+/* 管理モードのバッジ */
+.mode-badge { font-size:0.68rem; padding:2px 8px; border-radius:10px; font-weight:700; }
+.mode-individual { background:#ede9fe; color:#5b21b6; }
+.mode-quantity { background:#dbeafe; color:#1e40af; }
 
-/* ===== フォーム ===== */
-.form-group { margin-bottom: 12px; }
-.form-label {
-  display: block;
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--green-dark);
-  margin-bottom: 4px;
-}
-.form-label .required { color: var(--red); font-size: 0.75rem; }
-.form-input, .form-select, .form-textarea {
-  width: 100%;
-  padding: 12px;
-  border: 1.5px solid var(--border);
-  border-radius: 10px;
-  font-size: 1rem;
-  font-family: inherit;
-  background: white;
-}
-.form-input:focus, .form-select:focus, .form-textarea:focus {
-  outline: none;
-  border-color: var(--green-light);
-}
-.form-textarea { min-height: 70px; resize: vertical; }
+/* 状態バッジ */
+.badge { display:inline-block; font-size:0.7rem; padding:2px 8px; border-radius:10px; font-weight:700; }
+.s-active { background:#d1fae5; color:#065f46; }
+.s-dead { background:#fee2e2; color:#991b1b; }
+.s-maintenance { background:#fef3c7; color:#92400e; }
+.s-removed { background:#f3f4f6; color:#374151; }
+/* 販売状態 */
+.sale-available { background:#dcfce7; color:#166534; }
+.sale-reserved { background:#fef9c3; color:#854d0e; }
+.sale-sold { background:#e0e7ff; color:#3730a3; }
+.sale-notforsale { background:#f3f4f6; color:#4b5563; }
 
-/* 折りたたみ（任意入力） */
-.collapsible-toggle {
-  background: none;
-  border: none;
-  color: var(--blue);
-  font-size: 0.85rem;
-  cursor: pointer;
-  padding: 8px 0;
-  font-weight: 700;
+.form-group { margin-bottom:12px; }
+.form-label { display:block; font-size:0.85rem; font-weight:700; color:var(--green-dark); margin-bottom:4px; }
+.form-label .req { color:var(--red); font-size:0.72rem; }
+.form-input,.form-select,.form-textarea {
+  width:100%; padding:12px; border:1.5px solid var(--border); border-radius:10px;
+  font-size:1rem; font-family:inherit; background:#fff;
 }
-.collapsible-body { display: none; }
-.collapsible-body.open { display: block; }
+.form-input:focus,.form-select:focus { outline:none; border-color:var(--green-light); }
+.form-textarea { min-height:60px; resize:vertical; }
+.collapsible-toggle { background:none; border:none; color:var(--blue); font-size:0.85rem; cursor:pointer; padding:8px 0; font-weight:700; }
+.collapsible-body { display:none; }
+.collapsible-body.open { display:block; }
 
-/* ===== 地図 ===== */
-#map { height: 340px; border-radius: 12px; box-shadow: var(--shadow); }
+/* モード選択ボタン */
+.mode-select { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:6px; }
+.mode-option {
+  border:2px solid var(--border); border-radius:10px; padding:12px; text-align:center;
+  cursor:pointer; background:#fff;
+}
+.mode-option.selected { border-color:var(--green-light); background:var(--green-pale); }
+.mode-option .mo-title { font-weight:700; font-size:0.9rem; }
+.mode-option .mo-desc { font-size:0.72rem; color:var(--gray); margin-top:2px; }
 
-/* ===== 下部ナビゲーション ===== */
+#map { height:340px; border-radius:12px; box-shadow:var(--shadow); }
+
 .bottom-nav {
-  position: fixed;
-  bottom: 0; left: 0; right: 0;
-  background: white;
-  display: flex;
-  border-top: 1px solid var(--border);
-  z-index: 100;
-  box-shadow: 0 -2px 8px rgba(0,0,0,0.06);
+  position:fixed; bottom:0; left:0; right:0; background:#fff; display:flex;
+  border-top:1px solid var(--border); z-index:100; box-shadow:0 -2px 8px rgba(0,0,0,0.06);
 }
-.nav-item {
-  flex: 1;
-  text-align: center;
-  padding: 8px 0 6px;
-  cursor: pointer;
-  color: var(--gray);
-  font-size: 0.68rem;
-  border: none;
-  background: none;
-}
-.nav-item.active { color: var(--green-mid); }
-.nav-icon { font-size: 1.3rem; display: block; margin-bottom: 2px; }
+.nav-item { flex:1; text-align:center; padding:8px 0 6px; cursor:pointer; color:var(--gray); font-size:0.66rem; border:none; background:none; }
+.nav-item.active { color:var(--green-mid); }
+.nav-icon { font-size:1.3rem; display:block; margin-bottom:2px; }
 
-/* ===== モーダル ===== */
-.modal-overlay {
-  display: none;
-  position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,0.5);
-  z-index: 200;
-  align-items: flex-end;
-}
-.modal-overlay.active { display: flex; }
+.modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:200; align-items:flex-end; }
+.modal-overlay.active { display:flex; }
 .modal-content {
-  background: white;
-  border-radius: 16px 16px 0 0;
-  width: 100%;
-  max-height: 85vh;
-  overflow-y: auto;
-  padding: 18px 16px 24px;
-  animation: slideUp 0.25s ease;
+  background:#fff; border-radius:16px 16px 0 0; width:100%; max-height:88vh; overflow-y:auto;
+  padding:18px 16px 24px; animation:slideUp 0.25s ease;
 }
-@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
-.modal-handle {
-  width: 40px; height: 4px;
-  background: #d1d5db;
-  border-radius: 2px;
-  margin: 0 auto 14px;
-}
-.modal-title { font-size: 1.1rem; font-weight: 700; color: var(--green-dark); margin-bottom: 14px; }
+@keyframes slideUp { from{transform:translateY(100%);} to{transform:translateY(0);} }
+.modal-handle { width:40px; height:4px; background:#d1d5db; border-radius:2px; margin:0 auto 14px; }
+.modal-title { font-size:1.1rem; font-weight:700; color:var(--green-dark); margin-bottom:14px; }
 
-/* ===== QRスキャナ領域 ===== */
-#qr-reader { width: 100%; border-radius: 12px; overflow: hidden; }
-.qr-manual {
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px dashed var(--border);
-}
+#qr-reader { width:100%; border-radius:12px; overflow:hidden; }
+.qr-manual { margin-top:14px; padding-top:14px; border-top:1px dashed var(--border); }
 
-/* ===== トースト通知 ===== */
 .toast {
-  position: fixed;
-  bottom: 80px; left: 50%;
-  transform: translateX(-50%);
-  background: var(--green-dark);
-  color: white;
-  padding: 10px 20px;
-  border-radius: 24px;
-  font-size: 0.88rem;
-  z-index: 300;
-  opacity: 0;
-  transition: opacity 0.3s;
-  pointer-events: none;
-  white-space: nowrap;
+  position:fixed; bottom:80px; left:50%; transform:translateX(-50%);
+  background:var(--green-dark); color:#fff; padding:10px 20px; border-radius:24px;
+  font-size:0.88rem; z-index:300; opacity:0; transition:opacity 0.3s; pointer-events:none; white-space:nowrap;
 }
-.toast.show { opacity: 1; }
+.toast.show { opacity:1; }
 
-/* ===== 検索バー ===== */
-.search-bar {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.search-bar input {
-  flex: 1;
-  padding: 12px;
-  border: 1.5px solid var(--border);
-  border-radius: 10px;
-  font-size: 1rem;
-}
+.search-bar { display:flex; gap:8px; margin-bottom:12px; }
+.search-bar input { flex:1; padding:12px; border:1.5px solid var(--border); border-radius:10px; font-size:1rem; }
 
-/* ===== 詳細表示テーブル ===== */
-.detail-table { width: 100%; font-size: 0.9rem; }
-.detail-table td { padding: 7px 4px; border-bottom: 1px solid #f0f0f0; vertical-align: top; }
-.detail-table td:first-child { color: var(--gray); width: 35%; }
+.detail-table { width:100%; font-size:0.9rem; }
+.detail-table td { padding:7px 4px; border-bottom:1px solid #f0f0f0; vertical-align:top; }
+.detail-table td:first-child { color:var(--gray); width:36%; }
 
-.empty-msg { text-align: center; color: var(--gray); padding: 30px 16px; font-size: 0.9rem; }
+.empty-msg { text-align:center; color:var(--gray); padding:30px 16px; font-size:0.9rem; }
+.big-qty { font-size:1.4rem; font-weight:700; color:var(--green-dark); }
 
-footer {
-  text-align: center;
-  font-size: 0.7rem;
-  color: var(--gray);
-  padding: 16px;
-}
+footer { text-align:center; font-size:0.7rem; color:var(--gray); padding:16px; }
 </style>
 </head>
 <body>
 
-<!-- ヘッダー -->
 <header class="app-header">
-  <h1>🌳 植物戸籍・住民票管理<span class="demo-tag">DEMO v0.1</span></h1>
+  <h1>🌳 plant manager<span class="demo-tag">DEMO v0.2 両対応</span></h1>
 </header>
 
-<!-- ===== 画面①：ホーム ===== -->
+<!-- ホーム -->
 <div id="screen-home" class="screen active">
   <button class="qr-big-btn" onclick="openQrScanner()">
     <span class="qr-icon">📷</span> QRで区画を読み取る
   </button>
-
   <div class="dash-grid" id="dashboard"></div>
-
   <button class="btn btn-primary" onclick="showScreen('map')">🗺️ 地図で圃場を見る</button>
   <button class="btn btn-gray" onclick="resetDemoData()">🔄 デモデータを初期化</button>
 </div>
 
-<!-- ===== 画面②：地図 ===== -->
+<!-- 地図 -->
 <div id="screen-map" class="screen">
   <div class="screen-title">🗺️ 圃場マップ</div>
   <div id="map"></div>
-  <p class="empty-msg" style="padding:12px;">ピンをタップすると圃場の情報が表示されます</p>
+  <p class="empty-msg" style="padding:12px;">ピンをタップすると圃場情報が表示されます</p>
 </div>
 
-<!-- ===== 画面③：区画一覧 ===== -->
+<!-- 区画 -->
 <div id="screen-sections" class="screen">
   <div class="screen-title">📍 区画一覧</div>
   <div id="sections-list"></div>
 </div>
 
-<!-- ===== 画面④：検索 ===== -->
+<!-- 検索 -->
 <div id="screen-search" class="screen">
   <div class="screen-title">🔍 検索</div>
   <div class="search-bar">
-    <input type="text" id="search-input" placeholder="和名・学名・個体番号・戸籍番号・区画" oninput="doSearch()">
+    <input type="text" id="search-input" placeholder="和名・学名・個体番号・Collection・区画" oninput="doSearch()">
   </div>
   <div id="search-results"></div>
 </div>
 
-<!-- ===== 画面⑤：登録メニュー ===== -->
+<!-- 登録 -->
 <div id="screen-add" class="screen">
   <div class="screen-title">➕ 登録</div>
-  <button class="btn btn-primary" onclick="openPlantForm()">🌱 樹種を登録</button>
-  <button class="btn btn-amber" onclick="openFamilyForm()">📋 戸籍を登録（同一由来グループ）</button>
-  <button class="btn btn-blue" onclick="openIndividualForm()">🪴 個体を登録（住民票）</button>
+  <button class="btn btn-primary" onclick="openSpeciesForm()">🌱 樹種を登録</button>
+  <button class="btn btn-amber" onclick="openCollectionForm()">📦 Collection（導入単位）を登録</button>
   <button class="btn btn-gray" onclick="openFieldForm()">🏡 圃場を登録</button>
   <button class="btn btn-gray" onclick="openSectionForm()">📍 区画を登録</button>
 </div>
 
-<!-- 下部ナビ -->
 <nav class="bottom-nav">
-  <button class="nav-item active" data-screen="home" onclick="showScreen('home')">
-    <span class="nav-icon">🏠</span>ホーム
-  </button>
-  <button class="nav-item" data-screen="map" onclick="showScreen('map')">
-    <span class="nav-icon">🗺️</span>地図
-  </button>
-  <button class="nav-item" data-screen="sections" onclick="showScreen('sections')">
-    <span class="nav-icon">📍</span>区画
-  </button>
-  <button class="nav-item" data-screen="search" onclick="showScreen('search')">
-    <span class="nav-icon">🔍</span>検索
-  </button>
-  <button class="nav-item" data-screen="add" onclick="showScreen('add')">
-    <span class="nav-icon">➕</span>登録
-  </button>
+  <button class="nav-item active" data-screen="home" onclick="showScreen('home')"><span class="nav-icon">🏠</span>ホーム</button>
+  <button class="nav-item" data-screen="map" onclick="showScreen('map')"><span class="nav-icon">🗺️</span>地図</button>
+  <button class="nav-item" data-screen="sections" onclick="showScreen('sections')"><span class="nav-icon">📍</span>区画</button>
+  <button class="nav-item" data-screen="search" onclick="showScreen('search')"><span class="nav-icon">🔍</span>検索</button>
+  <button class="nav-item" data-screen="add" onclick="showScreen('add')"><span class="nav-icon">➕</span>登録</button>
 </nav>
 
-<!-- モーダル -->
 <div class="modal-overlay" id="modal">
-  <div class="modal-content">
-    <div class="modal-handle"></div>
-    <div id="modal-body"></div>
-  </div>
+  <div class="modal-content"><div class="modal-handle"></div><div id="modal-body"></div></div>
 </div>
 
-<!-- QRスキャナモーダル -->
 <div class="modal-overlay" id="qr-modal">
   <div class="modal-content">
     <div class="modal-handle"></div>
@@ -429,16 +247,12 @@ footer {
 <div class="toast" id="toast"></div>
 
 <footer>
-  植物戸籍・住民票管理システム デモ版 v0.1<br>
+  植物管理システム plant manager デモ版 v0.2（個体/数量 両対応）<br>
   © 2026 Koh Kitsukawa. All rights reserved.
 </footer>
 
-<!-- Leaflet本体 -->
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<!-- html5-qrcode（QR読み取り） -->
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<!-- アプリ本体 -->
 <script src="app.js"></script>
-
 </body>
 </html>
